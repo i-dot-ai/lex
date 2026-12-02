@@ -76,25 +76,35 @@ TEXT_FIELDS = ["legislation_id", "legislation_year", "text"]
 LLM_SYSTEM_PROMPT = """You are a UK legal citation expert. Given legislation URIs \
 from legislation.gov.uk, determine the calendar year each Act was enacted.
 
-UK legislation before 1963 uses regnal years — the year of a monarch's \
-reign. For example, "5 & 6 Vict" means sessions 5-6 of Queen Victoria's \
-reign (which started 1837), so 5 Vict = 1841 (1837 + 5 - 1 = 1841).
+UK legislation before 1963 uses regnal years — the years of a monarch's \
+reign, each starting on the anniversary of the accession. Regnal year N \
+starts in calendar year monarch_reign_start + N - 1.
 
-To calculate: year = monarch_reign_start + first_session_number - 1
+To calculate the year legislation.gov.uk gives an Act:
+1. year = monarch_reign_start + first_session_number - 1
+2. If the accession was in October to December (Hen3, Edw1, Eliz1, Geo3, \
+Geo6), add 1: most of that regnal year falls in the next calendar year.
+3. If the session spans two regnal years (e.g. 44-45) and the year is 1793 \
+or later, add 1 more: from 1793 Acts are dated by Royal Assent, late in the \
+session. Before 1793 Acts are dated to the opening of the session.
 
 Monarch reign start years (canonical abbreviation = start year):
 Hen3=1216, Edw1=1272, Edw2=1307, Edw3=1327, Ric2=1377, Hen4=1399, \
 Hen5=1413, Hen6=1422, Edw4=1461, Ric3=1483, Hen7=1485, Hen8=1509, \
-Edw6=1547, Mar1=1553, Eliz1=1558, Jas1=1603, Cha1=1625, Cha2=1660, \
-WillandMar=1689, Will3=1694, Ann=1702, Geo1=1714, Geo2=1727, \
-Geo3=1760, Geo4=1820, Will4=1830, Vict=1837, Edw7=1901, Geo5=1910, \
-Edw8=1936, Geo6=1936, Eliz2=1952.
+Edw6=1547, Mar1=1553, Eliz1=1558, Jas1=1603, Cha1=1625, Cha2=1649 \
+(regnal years counted from 1649), Jas2=1685, WillandMar=1689, \
+Will3=1689, Ann=1702, Geo1=1714, Geo2=1727, Geo3=1760, Geo4=1820, \
+Will4=1830, Vict=1837, Edw7=1901, Geo5=1910, Edw8=1936, Geo6=1936, \
+Eliz2=1952.
 
 Common patterns:
-- /ukpga/Vict/44-45/12 → Victoria session 44 → 1837+44-1 = 1880
-- /ukpga/Geo3/39-40/67 → George III session 39 → 1760+39-1 = 1798
-- /ukla/Edw7/9/29 → Edward VII session 9 → 1901+9-1 = 1909
-- Combined reigns: /Edw8and1Geo6/1/100 → George VI session 1 → 1936
+- /ukpga/Vict/44-45/12 → 1837+44-1 = 1880, two-year session → 1881
+- /ukpga/Geo3/39-40/67 → 1760+39-1 = 1798, +1 (October accession) = 1799, \
+two-year session → 1800
+- /ukla/Edw7/9/29 → 1901+9-1 = 1909
+- /aep/Cha2/29/3 → 1649+29-1 = 1677
+- Combined reigns: /Edw8and1Geo6/1/100 → George VI year 1 → 1936, \
++1 (December accession) = 1937
 
 Some URIs contain OCR artefacts like [UNCLEAR:...] — use surrounding \
 context to infer the most likely legislation and year. Return null for \
