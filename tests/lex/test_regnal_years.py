@@ -6,6 +6,7 @@ from lex.legislation.models import _parse_year_from_legislation_id
 from lex.legislation.regnal import (
     compute_regnal_year,
     parse_legislation_year,
+    regnal_session_year,
     resolve_monarch,
 )
 
@@ -23,14 +24,14 @@ from lex.legislation.regnal import (
         ("http://www.legislation.gov.uk/id/ukla/Vict/44-45/12", 1881),
         ("http://www.legislation.gov.uk/id/ukla/Vict/63-64/198", 1900),
         # Edwardian era (1901-1910)
-        ("http://www.legislation.gov.uk/id/ukla/Edw7/3/198", 1904),
-        ("http://www.legislation.gov.uk/id/ukla/Edw7/4/142", 1905),
+        ("http://www.legislation.gov.uk/id/ukla/Edw7/3/198", 1903),
+        ("http://www.legislation.gov.uk/id/ukla/Edw7/4/142", 1904),
         # George V (1910-1936)
         ("http://www.legislation.gov.uk/id/ukpga/Geo5/14-15/42", 1924),
         # George III (1760-1820)
         ("http://www.legislation.gov.uk/id/ukpga/Geo3/41/90", 1801),
         # George VI (1936-1952)
-        ("http://www.legislation.gov.uk/id/ukpga/Geo6/10-11/44", 1946),
+        ("http://www.legislation.gov.uk/id/ukpga/Geo6/10-11/44", 1947),
         # Without session number — falls back to reign start
         ("http://www.legislation.gov.uk/id/ukla/Vict", 1837),
         # Edge cases
@@ -74,12 +75,12 @@ def test_explicit_year(uri, expected_year):
     "uri, expected_year",
     [
         # Freetext citations
-        ("52 & 53 Vict. c. clviii", 1888),
-        ("14 Geo. 6. c. xliii", 1949),
+        ("52 & 53 Vict. c. clviii", 1889),
+        ("14 Geo. 6. c. xliii", 1950),
         # Concatenated session-monarch
-        ("52-53Vict/cxcvii", 1888),
+        ("52-53Vict/cxcvii", 1889),
         # Underscore-separated (full URI path)
-        ("http://www.legislation.gov.uk/id/ukla/Vict_44_45/c12", 1880),
+        ("http://www.legislation.gov.uk/id/ukla/Vict_44_45/c12", 1881),
     ],
 )
 def test_regnal_with_separators(uri, expected_year):
@@ -92,7 +93,7 @@ def test_regnal_with_separators(uri, expected_year):
 @pytest.mark.parametrize(
     "uri, expected_year",
     [
-        ("Edw8and1Geo6/1/100", 1936),
+        ("Edw8and1Geo6/1/100", 1937),
         ("10-Edw-7-&-1-Geo-5-ch-1", 1910),
     ],
 )
@@ -204,3 +205,74 @@ def test_compute_regnal_year_valid():
 def test_compute_regnal_year_outside_reign():
     # Session 200 would be 1837 + 200 - 1 = 2036 — outside Victoria's reign
     assert compute_regnal_year(1837, 1901, 200) is None
+
+
+# ── Years match legislation.gov.uk ───────────────────────────────────────
+# Expected values are the <ukm:Year> legislation.gov.uk gives each Act.
+
+
+@pytest.mark.parametrize(
+    "legislation_id, expected_year",
+    [
+        # Charles II's regnal years run from 30 January 1649
+        ("http://www.legislation.gov.uk/id/aep/Cha2/12/24", 1660),  # Tenures Abolition Act
+        ("http://www.legislation.gov.uk/id/aep/Cha2/29/3", 1677),  # Statute of Frauds
+        ("http://www.legislation.gov.uk/id/aep/Cha2st1/13/15", 1661),
+        ("http://www.legislation.gov.uk/id/aep/Cha2/19-20/13", 1667),
+        # James II (aep/ paths use "Ja2")
+        ("http://www.legislation.gov.uk/id/aep/Ja2/1/1", 1685),  # Revenue Act 1685
+        ("http://www.legislation.gov.uk/id/aep/Ja1/7/18", 1609),
+        # Acts dated by first day of session before 1793
+        ("http://www.legislation.gov.uk/id/aep/Will3/7-8/39", 1695),
+        ("http://www.legislation.gov.uk/id/aep/Ann/4-5/26", 1705),
+        ("http://www.legislation.gov.uk/id/aep/Cha1/3/8", 1627),
+        ("http://www.legislation.gov.uk/id/apgb/Geo2/32/71", 1758),
+        # Accession in October to December: regnal year mostly in the next year
+        ("http://www.legislation.gov.uk/id/apgb/Geo3/39-40/109", 1800),
+        ("http://www.legislation.gov.uk/id/ukpga/Geo3/41/90", 1801),  # Crown Debts Act
+        ("http://www.legislation.gov.uk/id/ukpga/Geo6/14/27", 1950),  # Arbitration Act
+        ("http://www.legislation.gov.uk/id/ukpga/Geo6/12-13-14/103", 1949),
+        # Two-year sessions after 1793 take the later regnal year
+        ("http://www.legislation.gov.uk/id/ukpga/Vict/52-53/63", 1889),  # Interpretation Act
+        ("http://www.legislation.gov.uk/id/ukpga/Geo4/7-8/75", 1827),
+        ("http://www.legislation.gov.uk/id/ukpga/Eliz2/1-2/52", 1953),
+        # Single regnal year, accession early in the year
+        ("http://www.legislation.gov.uk/id/ukpga/Edw7/3/36", 1903),  # Motor Car Act
+        ("http://www.legislation.gov.uk/id/ukpga/Geo4/4/100", 1823),
+        # Combined reigns take the new reign's first year
+        ("http://www.legislation.gov.uk/id/ukpga/Edw8and1Geo6/1/70", 1937),
+        ("http://www.legislation.gov.uk/id/ukpga/Will4and1Vict/7/91", 1837),
+        ("http://www.legislation.gov.uk/id/ukla/Geo4and1Will4/11/138", 1830),
+    ],
+)
+def test_matches_legislation_gov_uk(legislation_id, expected_year):
+    assert parse_legislation_year(legislation_id) == expected_year
+
+
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "http://www.legislation.gov.uk/id/ukla/Vict/52-53/158",
+        "52 & 53 Vict. c. clviii",
+        "52-53Vict/clviii",
+        "http://www.legislation.gov.uk/id/ukla/Vict_52_53/c158",
+        "http://www.legislation.gov.uk/id/ukla/52-53_Vict/158",
+    ],
+)
+def test_citation_forms_agree(citation):
+    """The same session gives the same year whichever form the reference takes."""
+    assert parse_legislation_year(citation) == 1889
+
+
+def test_resolve_monarch_james_ii_and_richard_iii():
+    assert resolve_monarch("Ja2")[0] == "Jas2"
+    assert resolve_monarch("Jas2")[0] == "Jas2"
+    assert resolve_monarch("Ric3")[0] == "Ric3"
+
+
+def test_regnal_session_year():
+    assert regnal_session_year("Vict", 52, 53) == 1889
+    assert regnal_session_year("Geo6", 14) == 1950
+    assert regnal_session_year("Cha2", 19, 20) == 1667
+    assert regnal_session_year("Vict", 200) is None
+    assert regnal_session_year("Unknown", 1) is None
